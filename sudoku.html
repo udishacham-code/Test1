@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>סודוקו</title>
+  <link rel="manifest" href="manifest-sudoku.json">
+  <meta name="theme-color" content="#0f3460">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="סודוקו">
+  <link rel="apple-touch-icon" href="icon-sudoku.svg">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      color: #fff;
+      padding: 12px 16px 28px;
+      user-select: none;
+    }
+
+    h1 {
+      font-size: clamp(1.4rem, 5vw, 1.9rem);
+      margin-bottom: 10px;
+      letter-spacing: 2px;
+      text-shadow: 0 0 20px rgba(100,200,255,0.6);
+    }
+
+    /* Difficulty tabs */
+    .diff-tabs {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 12px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 50px;
+      padding: 4px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .diff-btn {
+      padding: 7px 13px;
+      border-radius: 50px;
+      font-size: 0.82rem;
+      border: none;
+      cursor: pointer;
+      background: transparent;
+      color: rgba(255,255,255,0.6);
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .diff-btn.active { background: rgba(100,200,255,0.3); color: #fff; font-weight: bold; }
+
+    /* Game info bar */
+    .game-info {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .info-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: rgba(255,255,255,0.07);
+      border-radius: 10px;
+      padding: 6px 14px;
+      min-width: 68px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .info-label { font-size: 0.62rem; opacity: 0.55; margin-bottom: 2px; }
+    .info-value { font-size: 1.05rem; font-weight: bold; }
+    #timer    { color: #64c8ff; }
+    #mistakes { color: #ff6b6b; }
+    #score-live { color: #ffd700; }
+
+    /* Sudoku Grid */
+    .grid-wrap {
+      width: min(358px, calc(100vw - 28px));
+      margin-bottom: 12px;
+    }
+
+    .sudoku-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      border: 2.5px solid rgba(255,255,255,0.55);
+      border-radius: 3px;
+      overflow: hidden;
+      direction: ltr;
+    }
+
+    .cell {
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 0.5px solid rgba(255,255,255,0.13);
+      cursor: pointer;
+      font-size: clamp(0.85rem, 3.8vw, 1.25rem);
+      font-weight: 600;
+      position: relative;
+      transition: background 0.08s;
+    }
+
+    .cell.br { border-right: 2px solid rgba(255,255,255,0.5); }
+    .cell.bb { border-bottom: 2px solid rgba(255,255,255,0.5); }
+
+    .cell.given       { color: #fff; font-weight: 800; }
+    .cell.user-ok     { color: #64c8ff; }
+    .cell.user-err    { color: #ff5e5e; }
+    .cell.sel         { background: rgba(100,200,255,0.38) !important; }
+    .cell.rel         { background: rgba(255,255,255,0.07); }
+    .cell.same        { background: rgba(100,200,255,0.16); }
+
+    /* Notes grid inside cell */
+    .cell-notes {
+      display: grid;
+      grid-template-columns: repeat(3,1fr);
+      width: 100%; height: 100%;
+      padding: 1px;
+    }
+
+    .note-n {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(0.38rem, 1.7vw, 0.6rem);
+      font-weight: normal;
+      color: rgba(130,200,255,0.9);
+      line-height: 1;
+    }
+
+    .note-n.off { visibility: hidden; }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .ctrl-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      padding: 8px 18px;
+      cursor: pointer;
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.72rem;
+      transition: background 0.12s;
+      min-width: 62px;
+    }
+
+    .ctrl-btn:active { transform: scale(0.93); }
+    .ctrl-btn .ci { font-size: 1.25rem; }
+    .ctrl-btn.on { background: rgba(100,200,255,0.28); border-color: rgba(100,200,255,0.5); }
+
+    /* Numpad */
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(9,1fr);
+      gap: 5px;
+      width: min(358px, calc(100vw - 28px));
+      margin-bottom: 14px;
+      direction: ltr;
+    }
+
+    .num-btn {
+      aspect-ratio: 0.85;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 9px;
+      color: #fff;
+      font-size: clamp(1rem, 3.8vw, 1.35rem);
+      font-weight: bold;
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      transition: background 0.1s, transform 0.1s;
+    }
+
+    .num-btn:active { transform: scale(0.88); background: rgba(100,200,255,0.35); }
+    .num-btn.done { opacity: 0.28; pointer-events: none; }
+    .num-rem { font-size: 0.52rem; opacity: 0.6; font-weight: normal; }
+
+    /* Action buttons */
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      font-size: 0.9rem;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      font-weight: bold;
+      font-family: inherit;
+      transition: transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.95); }
+    .btn-primary { background: linear-gradient(135deg,#667eea,#764ba2); color:#fff; box-shadow:0 4px 18px rgba(102,126,234,0.4); }
+    .btn-secondary { background:rgba(255,255,255,0.1); color:#fff; border:1px solid rgba(255,255,255,0.2); }
+    .btn-gold { background: linear-gradient(135deg,#f6d365,#fda085); color:#1a1a2e; }
+
+    /* Overlays */
+    .overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.65);
+      align-items: center; justify-content: center;
+      z-index: 20; animation: fadeIn 0.3s ease;
+      padding: 16px;
+    }
+
+    .overlay.show { display: flex; }
+    @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+    .obox {
+      background: linear-gradient(135deg,#1a1a2e,#16213e);
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 22px;
+      padding: 26px 28px;
+      text-align: center;
+      animation: slideUp 0.32s ease;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      width: 100%; max-width: 400px;
+      max-height: 88vh; overflow-y: auto;
+    }
+
+    @keyframes slideUp { from{transform:translateY(35px);opacity:0} to{transform:translateY(0);opacity:1} }
+
+    /* Win modal */
+    .win-emoji { font-size: 3rem; margin-bottom: 6px; }
+    .win-title { font-size: 1.5rem; font-weight:bold; color:#ffd700; margin-bottom: 14px; }
+
+    .win-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 8px; margin-bottom: 18px;
+    }
+
+    .win-stat {
+      background: rgba(255,255,255,0.07);
+      border-radius: 12px; padding: 9px 6px;
+    }
+
+    .ws-label { font-size: 0.68rem; opacity:0.55; margin-bottom: 3px; }
+    .ws-value { font-size: 1.2rem; font-weight:bold; }
+    .ws-score { font-size: 1.8rem; color:#ffd700; }
+
+    .new-rec-badge {
+      display: inline-block;
+      background: linear-gradient(135deg,#f6d365,#fda085);
+      color: #1a1a2e; font-size: 0.75rem; font-weight:bold;
+      padding: 4px 14px; border-radius: 20px; margin-bottom: 12px;
+    }
+
+    .name-section { margin-bottom: 16px; text-align: right; }
+    .name-label { font-size: 0.8rem; opacity:0.65; margin-bottom: 6px; }
+
+    .name-input {
+      width: 100%; padding: 10px 12px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 10px; color:#fff;
+      font-size: 1rem; font-family: inherit;
+      outline: none;
+      user-select: text; -webkit-user-select: text;
+      direction: rtl;
+    }
+
+    .name-input:focus { border-color: rgba(100,200,255,0.6); }
+
+    /* Records */
+    .rec-title { font-size: 1.35rem; font-weight:bold; color:#fda085; margin-bottom: 10px; }
+
+    .rec-filters {
+      display: flex; gap: 6px; justify-content: center;
+      margin-bottom: 14px; flex-wrap: wrap;
+    }
+
+    .rfbtn {
+      padding: 5px 12px; border-radius: 20px; font-size: 0.75rem;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: transparent; color: rgba(255,255,255,0.55);
+      cursor: pointer; font-family: inherit; transition: all 0.18s;
+    }
+
+    .rfbtn.active { background:rgba(100,200,255,0.28); color:#fff; border-color:rgba(100,200,255,0.5); }
+
+    .rtable { width:100%; border-collapse:collapse; font-size:0.8rem; margin-bottom:14px; }
+    .rtable th { color:rgba(255,255,255,0.42); font-size:0.67rem; padding:5px 5px; border-bottom:1px solid rgba(255,255,255,0.1); text-align:right; }
+    .rtable td { padding:7px 5px; border-bottom:1px solid rgba(255,255,255,0.06); text-align:right; }
+    .rtable tr:last-child td { border-bottom:none; }
+
+    .rbadge { display:inline-block; width:21px; height:21px; line-height:21px; border-radius:50%; text-align:center; font-size:0.72rem; font-weight:bold; }
+    .r1{background:#ffd700;color:#1a1a2e} .r2{background:#c0c0c0;color:#1a1a2e} .r3{background:#cd7f32;color:#1a1a2e} .r4{background:rgba(255,255,255,0.1);color:#fff}
+
+    .dbadge { display:inline-block; padding:1px 7px; border-radius:20px; font-size:0.65rem; font-weight:bold; }
+    .dbadge.medium    { background:rgba(80,200,80,0.22);  color:#80ee80; }
+    .dbadge.hard      { background:rgba(255,165,0,0.22);  color:#ffbb55; }
+    .dbadge.superhard { background:rgba(255,80,80,0.22);  color:#ff8888; }
+
+    .rec-empty { opacity:0.5; font-size:0.9rem; padding:18px 0; }
+
+    .obox-btns { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+    .btn-danger { background:rgba(255,80,80,0.18); color:#ff8080; border:1px solid rgba(255,80,80,0.28); }
+
+    /* Pause */
+    .pause-icon { font-size: 2.8rem; margin-bottom: 10px; }
+    .pause-text { font-size: 1.15rem; font-weight:bold; margin-bottom: 18px; }
+
+    /* Loading */
+    .loading {
+      position: fixed; inset: 0;
+      background: rgba(15,52,96,0.93);
+      display: flex; flex-direction:column; align-items:center; justify-content:center;
+      z-index: 30; gap: 14px;
+    }
+    .loading.off { display: none; }
+    .spin {
+      width:38px; height:38px;
+      border:3px solid rgba(255,255,255,0.12);
+      border-top-color:#64c8ff;
+      border-radius:50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    .loading-text { opacity:0.65; font-size:0.9rem; }
+
+    /* Shake animation */
+    @keyframes shake {
+      0%,100%{transform:translateX(0)} 20%{transform:translateX(-5px)} 60%{transform:translateX(5px)} 80%{transform:translateX(-2px)}
+    }
+  </style>
+</head>
+<body>
+
+<h1>🔢 סודוקו</h1>
+
+<div class="diff-tabs">
+  <button class="diff-btn active" id="db-medium"    onclick="newGame('medium')">בינוני</button>
+  <button class="diff-btn"        id="db-hard"      onclick="newGame('hard')">קשה</button>
+  <button class="diff-btn"        id="db-superhard" onclick="newGame('superhard')">סופר קשה</button>
+</div>
+
+<div class="game-info">
+  <div class="info-card">
+    <div class="info-label">זמן</div>
+    <div class="info-value" id="timer">00:00</div>
+  </div>
+  <div class="info-card">
+    <div class="info-label">טעויות</div>
+    <div class="info-value" id="mistakes">0</div>
+  </div>
+  <div class="info-card">
+    <div class="info-label">ניקוד משוער</div>
+    <div class="info-value" id="score-live">5,000</div>
+  </div>
+</div>
+
+<div class="grid-wrap">
+  <div class="sudoku-grid" id="grid"></div>
+</div>
+
+<div class="controls">
+  <button class="ctrl-btn" onclick="eraseCell()"><span class="ci">✕</span>מחק</button>
+  <button class="ctrl-btn" id="btn-notes" onclick="toggleNotes()"><span class="ci">✏️</span>הערות</button>
+  <button class="ctrl-btn" id="btn-pause" onclick="togglePause()"><span class="ci" id="pause-ci">⏸</span><span id="pause-lbl">השהה</span></button>
+</div>
+
+<div class="numpad" id="numpad"></div>
+
+<div class="actions">
+  <button class="btn btn-primary" onclick="newGame(G.diff)">משחק חדש</button>
+  <button class="btn btn-gold"    onclick="openRecords()">🏆 שיאים</button>
+</div>
+
+<!-- Win overlay -->
+<div class="overlay" id="winOvl">
+  <div class="obox" onclick="event.stopPropagation()">
+    <div class="win-emoji">🎉</div>
+    <div class="win-title">פתרת את הפאזל!</div>
+    <div id="win-newrec"></div>
+    <div class="win-grid">
+      <div class="win-stat"><div class="ws-label">קושי</div><div class="ws-value" id="w-diff">—</div></div>
+      <div class="win-stat"><div class="ws-label">זמן</div><div class="ws-value" id="w-time">—</div></div>
+      <div class="win-stat"><div class="ws-label">טעויות</div><div class="ws-value" id="w-err">—</div></div>
+      <div class="win-stat" style="background:rgba(255,215,0,0.12)">
+        <div class="ws-label">ניקוד סופי</div>
+        <div class="ws-value ws-score" id="w-score">—</div>
+      </div>
+    </div>
+    <div class="name-section">
+      <div class="name-label">הזן שם לשמירת השיא:</div>
+      <input class="name-input" id="win-name" type="text" maxlength="20" placeholder="שמך כאן...">
+    </div>
+    <div class="obox-btns">
+      <button class="btn btn-primary"   onclick="saveRecord()">שמור שיא</button>
+      <button class="btn btn-secondary" onclick="closeWin()">סגור</button>
+    </div>
+  </div>
+</div>
+
+<!-- Records overlay -->
+<div class="overlay" id="recOvl">
+  <div class="obox" onclick="event.stopPropagation()">
+    <div class="rec-title">🏆 לוח שיאים</div>
+    <div class="rec-filters">
+      <button class="rfbtn active" id="rf-all"       onclick="setFilter('all')">הכל</button>
+      <button class="rfbtn"        id="rf-medium"    onclick="setFilter('medium')">בינוני</button>
+      <button class="rfbtn"        id="rf-hard"      onclick="setFilter('hard')">קשה</button>
+      <button class="rfbtn"        id="rf-superhard" onclick="setFilter('superhard')">סופר קשה</button>
+    </div>
+    <div id="rec-content"></div>
+    <div class="obox-btns">
+      <button class="btn btn-secondary" onclick="closeRecords()">סגור</button>
+      <button class="btn btn-danger"    onclick="clearRecords()">נקה שיאים</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pause overlay -->
+<div class="overlay" id="pauseOvl">
+  <div class="obox" onclick="event.stopPropagation()">
+    <div class="pause-icon">⏸</div>
+    <div class="pause-text">המשחק מושהה</div>
+    <button class="btn btn-primary" onclick="togglePause()">המשך</button>
+  </div>
+</div>
+
+<!-- Loading -->
+<div class="loading" id="loadOvl">
+  <div class="spin"></div>
+  <div class="loading-text">מכין פאזל...</div>
+</div>
+
+<script>
+// ── Sudoku Engine ────────────────────────────────────────────────────────────
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function valid(g, pos, n) {
+  const r = Math.floor(pos / 9), c = pos % 9;
+  for (let i = 0; i < 9; i++) {
+    if (g[r * 9 + i] === n || g[i * 9 + c] === n) return false;
+  }
+  const br = Math.floor(r / 3) * 3, bc = Math.floor(c / 3) * 3;
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 3; j++)
+      if (g[(br + i) * 9 + (bc + j)] === n) return false;
+  return true;
+}
+
+function genFull() {
+  const g = Array(81).fill(0);
+  (function bt(pos) {
+    if (pos === 81) return true;
+    for (const n of shuffle([1,2,3,4,5,6,7,8,9])) {
+      if (valid(g, pos, n)) {
+        g[pos] = n;
+        if (bt(pos + 1)) return true;
+        g[pos] = 0;
+      }
+    }
+    return false;
+  })(0);
+  return g;
+}
+
+function countSols(grid, lim = 2) {
+  const g = [...grid];
+  let c = 0;
+  (function bt() {
+    if (c >= lim) return;
+    const p = g.indexOf(0);
+    if (p === -1) { c++; return; }
+    for (let n = 1; n <= 9 && c < lim; n++) {
+      if (valid(g, p, n)) { g[p] = n; bt(); g[p] = 0; }
+    }
+  })();
+  return c;
+}
+
+function genPuzzle(diff) {
+  const sol = genFull();
+  const puz = [...sol];
+  const targets = { medium: 46, hard: 52, superhard: 57 };
+  let removed = 0;
+  for (const p of shuffle([...Array(81).keys()])) {
+    if (removed >= targets[diff]) break;
+    const bak = puz[p];
+    puz[p] = 0;
+    if (countSols(puz) === 1) removed++;
+    else puz[p] = bak;
+  }
+  return { puz, sol };
+}
+
+// ── Game State ───────────────────────────────────────────────────────────────
+
+const G = {
+  puz: [], sol: [], grid: [], notes: [],
+  sel: -1, noteMode: false,
+  diff: 'medium', elapsed: 0, tint: null,
+  errs: 0, done: false, paused: false,
+};
+
+const LABELS = { medium: 'בינוני', hard: 'קשה', superhard: 'סופר קשה' };
+const BASE   = { medium: 5000, hard: 8000, superhard: 12000 };
+const TRATE  = { medium: 1.0,  hard: 0.7,  superhard: 0.5  };
+
+function calcScore() {
+  const raw = BASE[G.diff] - Math.floor(G.elapsed * TRATE[G.diff]) - G.errs * 300;
+  return Math.max(Math.floor(BASE[G.diff] * 0.08), raw);
+}
+
+// ── New Game ─────────────────────────────────────────────────────────────────
+
+function newGame(diff) {
+  clearInterval(G.tint);
+  Object.assign(G, { sel:-1, noteMode:false, errs:0, elapsed:0, done:false, paused:false, diff });
+  document.getElementById('btn-notes').classList.remove('on');
+  document.getElementById('pauseOvl').classList.remove('show');
+  document.getElementById('winOvl').classList.remove('show');
+  setPauseUI(false);
+  setDiffTabs(diff);
+  document.getElementById('loadOvl').classList.remove('off');
+
+  setTimeout(() => {
+    const { puz, sol } = genPuzzle(diff);
+    G.puz  = puz;
+    G.sol  = sol;
+    G.grid = [...puz];
+    G.notes = Array.from({length:81}, () => new Set());
+    document.getElementById('loadOvl').classList.add('off');
+    buildGrid();
+    buildNumpad();
+    updateInfo();
+    G.tint = setInterval(() => {
+      if (!G.paused && !G.done) { G.elapsed++; updateInfo(); }
+    }, 1000);
+  }, 30);
+}
+
+// ── Grid Build ───────────────────────────────────────────────────────────────
+
+function buildGrid() {
+  const el = document.getElementById('grid');
+  el.innerHTML = '';
+  for (let i = 0; i < 81; i++) {
+    const d = document.createElement('div');
+    d.className = 'cell';
+    d.dataset.i = i;
+    const r = Math.floor(i / 9), c = i % 9;
+    if (c === 2 || c === 5) d.classList.add('br');
+    if (r === 2 || r === 5) d.classList.add('bb');
+    d.addEventListener('pointerdown', () => tap(i));
+    el.appendChild(d);
+  }
+  redrawAll();
+}
+
+function buildNumpad() {
+  const el = document.getElementById('numpad');
+  el.innerHTML = '';
+  for (let n = 1; n <= 9; n++) {
+    const b = document.createElement('button');
+    b.className = 'num-btn';
+    b.dataset.n = n;
+    b.innerHTML = `${n}<span class="num-rem" id="nr${n}"></span>`;
+    b.addEventListener('pointerdown', () => inputNum(n));
+    el.appendChild(b);
+  }
+  updateNumpad();
+}
+
+// ── Render ───────────────────────────────────────────────────────────────────
+
+function redrawAll() {
+  for (let i = 0; i < 81; i++) redrawCell(i);
+  hilite();
+  updateNumpad();
+}
+
+function redrawCell(i) {
+  const el = document.querySelector(`.cell[data-i="${i}"]`);
+  if (!el) return;
+  el.classList.remove('given','user-ok','user-err');
+  const v = G.grid[i], ns = G.notes[i];
+  if (v) {
+    el.innerHTML = v;
+    if (G.puz[i]) el.classList.add('given');
+    else if (v === G.sol[i]) el.classList.add('user-ok');
+    else el.classList.add('user-err');
+  } else if (ns.size) {
+    el.innerHTML = '<div class="cell-notes">' +
+      [1,2,3,4,5,6,7,8,9].map(n =>
+        `<span class="note-n ${ns.has(n)?'':'off'}">${n}</span>`
+      ).join('') + '</div>';
+  } else {
+    el.innerHTML = '';
+  }
+}
+
+function hilite() {
+  document.querySelectorAll('.cell').forEach(c =>
+    c.classList.remove('sel','rel','same'));
+  const i = G.sel;
+  if (i < 0) return;
+  const r = Math.floor(i/9), c = i%9;
+  const sv = G.grid[i];
+  for (let k = 0; k < 81; k++) {
+    const el = document.querySelector(`.cell[data-i="${k}"]`);
+    if (!el) continue;
+    if (k === i) { el.classList.add('sel'); continue; }
+    const kr = Math.floor(k/9), kc = k%9;
+    const box = Math.floor(kr/3)===Math.floor(r/3) && Math.floor(kc/3)===Math.floor(c/3);
+    if (kr===r || kc===c || box) el.classList.add('rel');
+    if (sv && G.grid[k]===sv) el.classList.add('same');
+  }
+}
+
+function updateNumpad() {
+  for (let n = 1; n <= 9; n++) {
+    const placed = G.grid.filter((v,i) => v===n && G.sol[i]===n).length;
+    const btn = document.querySelector(`.num-btn[data-n="${n}"]`);
+    const rem = document.getElementById(`nr${n}`);
+    if (btn) btn.classList.toggle('done', placed >= 9);
+    if (rem) rem.textContent = placed < 9 ? `×${9 - placed}` : '';
+  }
+}
+
+function updateInfo() {
+  document.getElementById('timer').textContent    = fmt(G.elapsed);
+  document.getElementById('mistakes').textContent = G.errs;
+  document.getElementById('score-live').textContent = calcScore().toLocaleString();
+}
+
+function fmt(s) {
+  return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+}
+
+// ── Input ────────────────────────────────────────────────────────────────────
+
+function tap(i) {
+  if (G.done || G.paused) return;
+  G.sel = (G.sel === i) ? -1 : i;
+  hilite();
+}
+
+function inputNum(n) {
+  if (G.done || G.paused || G.sel < 0) return;
+  const i = G.sel;
+  if (G.puz[i]) return;
+  if (G.noteMode) {
+    if (G.grid[i]) return;
+    G.notes[i].has(n) ? G.notes[i].delete(n) : G.notes[i].add(n);
+    redrawCell(i);
+    return;
+  }
+  G.notes[i].clear();
+  G.grid[i] = n;
+  if (n !== G.sol[i]) {
+    G.errs++;
+    updateInfo();
+    const el = document.querySelector(`.cell[data-i="${i}"]`);
+    el.style.animation = '';
+    void el.offsetWidth;
+    el.style.animation = 'shake 0.33s ease';
+  } else {
+    clearRelatedNotes(i, n);
+  }
+  redrawCell(i);
+  hilite();
+  updateNumpad();
+  checkWin();
+}
+
+function clearRelatedNotes(i, n) {
+  const r = Math.floor(i/9), c = i%9;
+  for (let k = 0; k < 81; k++) {
+    const kr = Math.floor(k/9), kc = k%9;
+    const box = Math.floor(kr/3)===Math.floor(r/3) && Math.floor(kc/3)===Math.floor(c/3);
+    if (kr===r || kc===c || box) {
+      if (G.notes[k].delete(n)) redrawCell(k);
+    }
+  }
+}
+
+function eraseCell() {
+  const i = G.sel;
+  if (i<0 || G.puz[i] || G.done) return;
+  G.grid[i] = 0;
+  G.notes[i].clear();
+  redrawCell(i);
+  hilite();
+  updateNumpad();
+}
+
+function toggleNotes() {
+  G.noteMode = !G.noteMode;
+  document.getElementById('btn-notes').classList.toggle('on', G.noteMode);
+}
+
+function togglePause() {
+  if (G.done) return;
+  G.paused = !G.paused;
+  document.getElementById('pauseOvl').classList.toggle('show', G.paused);
+  setPauseUI(G.paused);
+}
+
+function setPauseUI(paused) {
+  document.getElementById('pause-ci').textContent  = paused ? '▶' : '⏸';
+  document.getElementById('pause-lbl').textContent = paused ? 'המשך' : 'השהה';
+}
+
+// ── Win ──────────────────────────────────────────────────────────────────────
+
+function checkWin() {
+  if (G.grid.every((v,i) => v === G.sol[i])) {
+    G.done = true;
+    clearInterval(G.tint);
+    setTimeout(openWin, 600);
+  }
+}
+
+function openWin() {
+  const sc = calcScore();
+  document.getElementById('w-diff').textContent  = LABELS[G.diff];
+  document.getElementById('w-time').textContent  = fmt(G.elapsed);
+  document.getElementById('w-err').textContent   = G.errs;
+  document.getElementById('w-score').textContent = sc.toLocaleString();
+  const isNew = isNewRec(G.diff, sc);
+  document.getElementById('win-newrec').innerHTML = isNew
+    ? '<div class="new-rec-badge">🏆 שיא חדש!</div>' : '';
+  document.getElementById('win-name').value =
+    localStorage.getItem('sdk_last_name') || '';
+  document.getElementById('winOvl').classList.add('show');
+}
+
+function closeWin() { document.getElementById('winOvl').classList.remove('show'); }
+
+function saveRecord() {
+  const name  = document.getElementById('win-name').value.trim() || 'אנונימי';
+  const score = calcScore();
+  localStorage.setItem('sdk_last_name', name);
+  const recs = getRecs();
+  recs.push({ name, score, diff: G.diff, time: G.elapsed, errs: G.errs,
+    date: new Date().toLocaleDateString('he-IL') });
+  recs.sort((a,b) => b.score - a.score);
+  localStorage.setItem('sdk_recs', JSON.stringify(recs.slice(0,50)));
+  closeWin();
+}
+
+// ── Records ──────────────────────────────────────────────────────────────────
+
+let recFilter = 'all';
+
+function getRecs() { return JSON.parse(localStorage.getItem('sdk_recs') || '[]'); }
+
+function isNewRec(diff, score) {
+  const top = getRecs().filter(r => r.diff === diff)[0];
+  return !top || score > top.score;
+}
+
+function openRecords() {
+  recFilter = 'all';
+  renderRecFilter('all');
+  renderRecs();
+  document.getElementById('recOvl').classList.add('show');
+}
+
+function closeRecords() { document.getElementById('recOvl').classList.remove('show'); }
+
+function setFilter(f) {
+  recFilter = f;
+  renderRecFilter(f);
+  renderRecs();
+}
+
+function renderRecFilter(f) {
+  ['all','medium','hard','superhard'].forEach(k =>
+    document.getElementById(`rf-${k}`).classList.toggle('active', k===f));
+}
+
+function renderRecs() {
+  const all  = getRecs();
+  const list = recFilter === 'all' ? all : all.filter(r => r.diff === recFilter);
+  const el   = document.getElementById('rec-content');
+  if (!list.length) {
+    el.innerHTML = '<div class="rec-empty">אין שיאים עדיין.<br>פתרו פאזל לשמירה!</div>';
+    return;
+  }
+  const rows = list.slice(0,20).map((r,i) => {
+    const rk = i+1, cls = rk<=3?`r${rk}`:'r4';
+    return `<tr>
+      <td><span class="rbadge ${cls}">${rk}</span></td>
+      <td><strong>${esc(r.name)}</strong></td>
+      <td style="color:#ffd700;font-weight:bold">${r.score.toLocaleString()}</td>
+      <td><span class="dbadge ${r.diff}">${LABELS[r.diff]||r.diff}</span></td>
+      <td>${fmt(r.time)}</td>
+      <td>${r.errs}</td>
+      <td style="opacity:0.45;font-size:0.68rem">${r.date}</td>
+    </tr>`;
+  }).join('');
+  el.innerHTML = `<table class="rtable">
+    <thead><tr><th>#</th><th>שם</th><th>ניקוד</th><th>קושי</th><th>זמן</th><th>טעויות</th><th>תאריך</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
+function clearRecords() {
+  if (!confirm('למחוק את כל השיאים?')) return;
+  localStorage.removeItem('sdk_recs');
+  renderRecs();
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+function setDiffTabs(d) {
+  ['medium','hard','superhard'].forEach(k =>
+    document.getElementById(`db-${k}`).classList.toggle('active', k===d));
+}
+
+document.addEventListener('keydown', e => {
+  if (G.done || G.paused) return;
+  if (e.key >= '1' && e.key <= '9') { inputNum(+e.key); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { eraseCell(); return; }
+  if (e.key === 'n' || e.key === 'N') { toggleNotes(); return; }
+  if (G.sel < 0) return;
+  const r = Math.floor(G.sel/9), c = G.sel%9;
+  const mv = { ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1] };
+  if (mv[e.key]) {
+    const [dr,dc] = mv[e.key];
+    G.sel = ((r+dr+9)%9)*9 + (c+dc+9)%9;
+    hilite();
+    e.preventDefault();
+  }
+});
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+newGame('medium');
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "סודוקו",
+  "short_name": "סודוקו",
+  "description": "משחק סודוקו לנייד עם 3 רמות קושי, ניקוד ושיאים",
+  "start_url": "./sudoku.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1a1a2e",
+  "theme_color": "#0f3460",
+  "lang": "he",
+  "dir": "rtl",
+  "icons": [
+    { "src": "icon-sudoku.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-sudoku.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

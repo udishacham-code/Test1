@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1a1a2e"/>
+      <stop offset="100%" stop-color="#0f3460"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="88" fill="url(#g)"/>
+  <!-- Center cell highlight -->
+  <rect x="191" y="191" width="130" height="130" rx="6" fill="rgba(100,200,255,0.14)"/>
+  <!-- Outer border -->
+  <rect x="56" y="56" width="400" height="400" rx="8" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="7"/>
+  <!-- Inner grid lines -->
+  <line x1="189" y1="56"  x2="189" y2="456" stroke="rgba(255,255,255,0.35)" stroke-width="4"/>
+  <line x1="323" y1="56"  x2="323" y2="456" stroke="rgba(255,255,255,0.35)" stroke-width="4"/>
+  <line x1="56"  y1="189" x2="456" y2="189" stroke="rgba(255,255,255,0.35)" stroke-width="4"/>
+  <line x1="56"  y1="323" x2="456" y2="323" stroke="rgba(255,255,255,0.35)" stroke-width="4"/>
+  <!-- Numbers -->
+  <text x="123" y="123" text-anchor="middle" dominant-baseline="central" fill="white"   font-size="90" font-weight="bold" font-family="Arial,sans-serif">5</text>
+  <text x="389" y="123" text-anchor="middle" dominant-baseline="central" fill="white"   font-size="90" font-weight="bold" font-family="Arial,sans-serif">3</text>
+  <text x="256" y="256" text-anchor="middle" dominant-baseline="central" fill="#64c8ff" font-size="90" font-weight="bold" font-family="Arial,sans-serif">7</text>
+  <text x="123" y="389" text-anchor="middle" dominant-baseline="central" fill="white"   font-size="90" font-weight="bold" font-family="Arial,sans-serif">1</text>
+  <text x="389" y="389" text-anchor="middle" dominant-baseline="central" fill="white"   font-size="90" font-weight="bold" font-family="Arial,sans-serif">9</text>
+</svg>
